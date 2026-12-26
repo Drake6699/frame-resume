@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "frame-resume"
+version = "0.1.0"
+description = "Recover interrupted Blender image-sequence renders without wasting finished frames"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+keywords = ["blender", "rendering", "checkpoint", "animation"]
+dependencies = []
+[project.scripts]
+frame-resume = "frame_resume.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
