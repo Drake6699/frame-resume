@@ -27,6 +27,7 @@ def png_dimensions(path: Path) -> tuple[int, int]:
     """
     width = height = 0
     seen_idat = False
+    idat_finished = False
     with path.open("rb") as f:
         if f.read(8) != PNG_MAGIC:
             raise ValueError("not a PNG")
@@ -49,12 +50,18 @@ def png_dimensions(path: Path) -> tuple[int, int]:
                 width, height = struct.unpack(">II", data[:8])
                 if width <= 0 or height <= 0:
                     raise ValueError("invalid dimensions")
+            elif typ == b"IHDR":
+                raise ValueError("duplicate IHDR")
             elif typ == b"IDAT":
+                if idat_finished:
+                    raise ValueError("nonconsecutive IDAT")
                 seen_idat = True
             elif typ == b"IEND":
                 if length or not seen_idat or f.read(1):
                     raise ValueError("invalid PNG ending")
                 return width, height
+            elif seen_idat:
+                idat_finished = True
 
 def frame_path(directory: Path, frame: int, prefix: str = "f", digits: int = 4) -> Path:
     if not 1 <= digits <= 12 or not prefix or "/" in prefix or "\\" in prefix or "\x00" in prefix:
