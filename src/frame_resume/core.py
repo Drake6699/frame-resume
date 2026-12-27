@@ -111,8 +111,9 @@ def manifest_data(blend: Path, first: int, last: int, width: int,height: int,
     return dict(version=1,blend_sha256=digest(blend),first=first,last=last,
                 width=width,height=height,prefix=prefix,digits=digits)
 
-def ensure_manifest(directory: Path, expected: dict, allow_new: bool = False) -> None:
-    """Guard against mixing old frames rendered from another scene or settings."""
+def ensure_manifest(directory: Path, expected: dict, allow_new: bool = False,
+                    dry_run: bool = False) -> None:
+    """Guard against mixing old frames; dry runs validate without writing."""
     p=directory/MANIFEST
     if p.exists():
         with p.open() as f:
@@ -122,6 +123,8 @@ def ensure_manifest(directory: Path, expected: dict, allow_new: bool = False) ->
         return
     if directory.exists() and any(directory.glob("*.png")) and not allow_new:
         raise ValueError("PNG files without a render manifest; use a new directory or explicit --adopt")
+    if dry_run:
+        return
     directory.mkdir(parents=True,exist_ok=True)
     temp=directory/(MANIFEST+".tmp")
     with temp.open("w") as f:

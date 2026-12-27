@@ -39,10 +39,10 @@ def main(argv=None):
             return int(bool(todo))
         if not a.blend.is_file():raise ValueError("blend file does not exist")
         expected=manifest_data(a.blend,a.first,a.last,a.width,a.height,a.prefix,a.digits)
+        if a.threads <0:raise ValueError("thread count cannot be negative")
+        ensure_manifest(a.directory,expected,a.adopt,dry_run=a.dry_run)
         if a.dry_run:
             print("Would render:",todo);return 0
-        ensure_manifest(a.directory,expected,a.adopt)
-        if a.threads <0:raise ValueError("thread count cannot be negative")
         worker=Path(__file__).with_name("blender_worker.py")
         # One Blender process per contiguous missing span, never overwriting verified frames.
         for f,l in todo:
