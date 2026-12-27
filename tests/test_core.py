@@ -17,6 +17,23 @@ class Tests(unittest.TestCase):
     def test_truncated(self):
         p=self.d/"bad.png";p.write_bytes(png(2,3)[:-4])
         with self.assertRaisesRegex(ValueError,"truncated"):png_dimensions(p)
+    def test_missing_idat(self):
+        p=self.d/"bad.png";p.write_bytes(png(2,3)[:33]+chunk(b"IEND",b""))
+        with self.assertRaisesRegex(ValueError,"invalid PNG ending"):png_dimensions(p)
+    def test_trailing_bytes(self):
+        p=self.d/"bad.png";p.write_bytes(png(2,3)+b"garbage")
+        with self.assertRaisesRegex(ValueError,"invalid PNG ending"):png_dimensions(p)
+    def test_duplicate_ihdr(self):
+        data=png(2,3);p=self.d/"bad.png";p.write_bytes(data[:33]+data[8:33]+data[33:])
+        with self.assertRaisesRegex(ValueError,"duplicate IHDR"):png_dimensions(p)
+    def test_split_idat(self):
+        data=png(2,3);compressed=zlib.compress((b"\0"+b"\x7f"*2)*3);p=self.d/"ok.png"
+        p.write_bytes(data[:33]+chunk(b"IDAT",compressed[:4])+chunk(b"IDAT",compressed[4:])+chunk(b"IEND",b""))
+        self.assertEqual(png_dimensions(p),(2,3))
+    def test_nonconsecutive_idat(self):
+        data=png(2,3);compressed=zlib.compress((b"\0"+b"\x7f"*2)*3);p=self.d/"bad.png"
+        p.write_bytes(data[:33]+chunk(b"IDAT",compressed[:4])+chunk(b"tEXt",b"key\0value")+chunk(b"IDAT",compressed[4:])+chunk(b"IEND",b""))
+        with self.assertRaisesRegex(ValueError,"nonconsecutive IDAT"):png_dimensions(p)
     def test_scan_mixed(self):
         for i in (2,5):frame_path(self.d,i).write_bytes(png(2,3))
         frame_path(self.d,3).write_bytes(png(4,3))
