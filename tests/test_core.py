@@ -1,6 +1,7 @@
-import tempfile, unittest,struct,zlib
+import contextlib, io, tempfile, unittest,struct,zlib
 from pathlib import Path
-from frame_resume.core import png_dimensions,scan,ranges,frame_path,ensure_manifest,manifest_data
+from frame_resume.core import png_dimensions,scan,ranges,frame_path,ensure_manifest,manifest_data,MANIFEST
+from frame_resume.cli import main
 
 def chunk(t,d):return struct.pack(">I",len(d))+t+d+struct.pack(">I",zlib.crc32(t+d)&0xffffffff)
 def png(w,h):
@@ -49,6 +50,31 @@ class Tests(unittest.TestCase):
         (self.d/"f0001.png").write_bytes(png(2,3))
         with self.assertRaisesRegex(ValueError,"without a render manifest"):ensure_manifest(self.d,{"v":1})
         ensure_manifest(self.d,{"v":1},True)
+    def test_render_dry_run_checks_manifest_without_writing(self):
+        blend=self.d/"scene.blend";blend.write_bytes(b"scene")
+        out=self.d/"new";args=["render",str(out),"--blend",str(blend),"--first","1","--last","2","--width","2","--height","3","--dry-run"]
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(main(args),0)
+            self.assertFalse(out.exists())
+            ensure_manifest(out,manifest_data(blend,1,2,2,3,"f",4))
+            original=(out/MANIFEST).read_bytes()
+            blend.write_bytes(b"changed")
+            self.assertEqual(main(args),2)
+            self.assertEqual((out/MANIFEST).read_bytes(),original)
+    def test_render_dry_run_requires_explicit_adoption(self):
+        blend=self.d/"scene.blend";blend.write_bytes(b"scene")
+        out=self.d/"frames";out.mkdir();frame_path(out,1).write_bytes(png(2,3))
+        args=["render",str(out),"--blend",str(blend),"--first","1","--last","2","--width","2","--height","3","--dry-run"]
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(main(args),2)
+            self.assertEqual(main(args+["--adopt"]),0)
+        self.assertFalse((out/MANIFEST).exists())
+    def test_invalid_thread_count_does_not_create_manifest(self):
+        blend=self.d/"scene.blend";blend.write_bytes(b"scene")
+        out=self.d/"invalid";args=["render",str(out),"--blend",str(blend),"--first","1","--last","2","--width","2","--height","3","--threads","-1"]
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(main(args),2)
+        self.assertFalse(out.exists())
     def test_prefix(self):
         with self.assertRaises(ValueError):frame_path(self.d,1,"../bad")
 if __name__=="__main__":unittest.main()
